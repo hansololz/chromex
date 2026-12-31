@@ -1,0 +1,14 @@
+{
+  "name": "chromex",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=22"},
+  "scripts": {
+    "check": "node scripts/release.js check",
+    "audit:security": "node scripts/release.js check",
+    "review": "node scripts/release.js review",
+    "deploy": "node scripts/release.js deploy",
+    "rollback": "node scripts/release.js rollback",
+    "test": "node --test scripts/test.js"
+  }
+}

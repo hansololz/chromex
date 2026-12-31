@@ -1,0 +1,4 @@
+/dist/
+/.chromex/
+/node_modules/
+.DS_Store

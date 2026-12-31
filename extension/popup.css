@@ -1,0 +1,9 @@
+body { width: 340px; margin: 18px; color: #20382f; background: #f7f8f5; font: 14px/1.5 system-ui; }
+header, footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+strong { font-size: 21px; letter-spacing: -.7px; }
+code, small, footer { color: #53645b; font-size: 12px; }
+section { background: white; border: 1px solid #dce4dd; border-radius: 10px; margin-top: 14px; padding: 14px; }
+small { display: block; overflow-wrap: anywhere; margin: 6px 0 12px; white-space: pre-line; }
+button { background: #19634c; color: white; border: none; padding: 8px 12px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+button:hover { background: #104030; }
+#reload { background: transparent; color: #19634c; border: 1px solid #adc4b8; }
