@@ -45,7 +45,7 @@ test('registration requires opt-in and grant, revocation cleans up, reload is bo
   let reloads = 0
   const event = {addListener(){}}
   const chrome = {
-    runtime:{onInstalled:event,onStartup:event,getURL:path=>path,reload(){reloads++}},
+    runtime:{onMessage:event,onInstalled:event,onStartup:event,getURL:path=>path,reload(){reloads++}},
     permissions:{onAdded:event,onRemoved:event,contains:async()=>granted},
     alarms:{onAlarm:event,get:async()=>true},
     storage:{onChanged:event, local:{
@@ -105,4 +105,40 @@ test('laughing face has transparent cheeks and an unfilled grin', async () => {
     assert.ok(alpha(8, 1) > 0)
     assert.ok(alpha(8, 9) > 0)
   }
+})
+
+test('session suggestions validate senders, serialize updates, deduplicate and cap at 1000', async () => {
+  let listen
+  let granted = true
+  const origin = 'https://www.youtube.com'
+  const sender = {id:'ext', origin, url:origin+'/', frameId:0, tab:{incognito:false}}
+  const session = {}
+  const chrome = {
+    runtime:{id:'ext',getURL:path=>'chrome-extension://ext/'+path,onMessage:{addListener(fn){listen=fn}}},
+    permissions:{contains:async()=>granted},
+    storage:{
+      local:{get:async()=>({['enabled:'+origin+'/*']:'youtube'})},
+      session:{get:async()=>({...session}),set:async data=>Object.assign(session,data)}
+    }
+  }
+  const worker = source['extension/worker.js']
+  runInNewContext(worker.slice(worker.indexOf('const youtube =')), {chrome})
+  const video = n => ({id:String(n).padStart(11,'0'),title:'Video '+n,channel:'Channel',short:false})
+  const send = videos => new Promise(resolve => {
+    assert.equal(listen({action:'suggestions', videos},sender,resolve),true)
+  })
+  const message = {action:'suggestions',videos:[video(0)]}
+  for (const override of [{origin:'https://example.com'},{frameId:1},{tab:{incognito:true}},{id:'other'}])
+    assert.equal(listen(message,{...sender,...override}),undefined)
+  assert.equal(listen({action:'clearSuggestions'},sender),undefined)
+  assert.equal(listen({...message,videos:[{...video(0),id:'../bad'}]},sender),undefined)
+  await Promise.all(Array.from({length:10},(_,i)=>send(Array.from({length:100},(_,j)=>video(i*100+j)))))
+  await send([video(0),video(1000)])
+  assert.equal(session.suggestions.length,1000)
+  assert.equal(session.suggestions[0].id,video(0).id)
+  assert.equal(session.suggestions[1].id,video(1000).id)
+  assert.equal(new Set(session.suggestions.map(v=>v.id)).size,1000)
+  granted=false
+  await send([video(3)])
+  assert.equal(session.suggestions[0].id,video(0).id)
 })

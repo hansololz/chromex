@@ -31,6 +31,15 @@ async function render() {
       }
     }
     section.append(site.name, details, button)
+    if (site.id === 'youtube') {
+      const {suggestions = []} = await chrome.storage.session.get('suggestions')
+      const link = document.createElement('a')
+      link.href = 'history.html'
+      link.target = '_blank'
+      link.rel = 'noopener'
+      link.textContent = 'View session history (' + suggestions.length + ') ↗'
+      section.append(link)
+    }
     list.append(section)
   }
   document.querySelector('main').replaceChildren(list)

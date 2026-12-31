@@ -67,7 +67,7 @@ export function build(source, id) {
       hosts.add(match[1])
     } else if (path.startsWith('extension/')) {
       const name = path.slice(10)
-      requireSafe(['worker.js','popup.html','popup.css','popup.js','controller.js'].includes(name),
+      requireSafe(['worker.js','popup.html','popup.css','popup.js','controller.js','history.html','history.css','history.js'].includes(name),
         'Unexpected extension file: ' + path)
       if (name !== 'controller.js') output[name] = text
     } else requireSafe(/^scripts\/[a-z-]+\.js$|^package\.json$/.test(path), 'Unexpected input: ' + path)
@@ -97,8 +97,15 @@ export function build(source, id) {
     checkCSS(css)
     requireSafe(!/\b(?:chrome|browser|navigator|location|window|globalThis|src|href|setAttribute)\b/.test(js),
       'Unexpected privileged or navigation API in site script')
+    const bridge = host === 'www.youtube.com' && key === 'youtube'
+      ? `const pagePath = () => location.pathname
+         const linkAttribute = 'href'
+         const record = videos => {
+           if (chrome.runtime?.id) chrome.runtime.sendMessage({action:'suggestions', videos}).catch(() => {})
+         }`
+      : ''
     output[site.file] = '(() => {\n' + source['extension/controller.js'] +
-      '\nwatch(' + JSON.stringify(site) + ',' + JSON.stringify(css) + ', () => {\n' + js + '\n})\n})()'
+      '\nwatch(' + JSON.stringify(site) + ',' + JSON.stringify(css) + ', () => {\n' + bridge + '\n' + js + '\n})\n})()'
     sites.push(site)
   }
   output['registry.js'] = 'const BUILD = ' + JSON.stringify(id) + '\nconst SITES = ' + JSON.stringify(sites)
@@ -116,7 +123,7 @@ export function build(source, id) {
     background: {service_worker: 'worker.js'},
     permissions: ['storage','scripting','alarms'],
     optional_host_permissions: sites.map(site => site.origin),
-    content_security_policy: {extension_pages: "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'"}
+    content_security_policy: {extension_pages: "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src https://i.ytimg.com/vi/; object-src 'none'"}
   }, null, 2)
   for (const [path, code] of Object.entries(output)) {
     if (path.endsWith('.js')) checkJS(path, code)

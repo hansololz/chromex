@@ -12,7 +12,7 @@ function watch(site, css, mount) {
     if (active === matches) return
     active = matches
     if (active) {
-      document.documentElement.append(style)
+      if (css) document.documentElement.append(style)
       cleanup = mount()
     } else {
       style.remove()

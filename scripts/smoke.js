@@ -66,9 +66,72 @@ try {
     manifest.optional_host_permissions.length)
   assert.equal(await evaluate("document.querySelector('p').textContent"),'')
   assert.deepEqual(await evaluate('chrome.scripting.getRegisteredContentScripts()'),[])
-  assert.equal(await evaluate("chrome.runtime.sendMessage({action:'reload'}).then(()=>true,()=>false)"),false)
-  assert.equal(await evaluate("document.querySelectorAll('section > :not(small,button)').length"),0)
+  assert.equal(await evaluate("chrome.runtime.sendMessage({action:'reload'}).then(reply=>reply!=null,()=>false)"),false)
+  assert.equal(await evaluate("document.querySelectorAll('section > :not(small,button,a)').length"),0)
   assert.equal(await evaluate("performance.getEntriesByType('resource').some(r=>/^https?:/.test(r.name))"),false)
+  if (manifest.optional_host_permissions.includes('https://www.youtube.com/*')) {
+    const file = await evaluate("SITES.find(site=>site.id==='youtube').file")
+    const script = readFileSync(stage+'/'+file,'utf8')
+    const captured = await evaluate(`(async () => {
+      const doc = new DOMParser().parseFromString(
+        '<base href="https://www.youtube.com/"><ytd-browse page-subtype="home"><ytd-rich-grid-renderer></ytd-rich-grid-renderer></ytd-browse>', 'text/html')
+      const grid = doc.querySelector('ytd-rich-grid-renderer')
+      const card = (id,short=false) => {
+        const item = doc.createElement('ytd-rich-item-renderer')
+        const a = doc.createElement('a')
+        a.href = short ? '/shorts/' + id : '/watch?v=' + id + '&tracking=discard'
+        const h = doc.createElement('h3')
+        h.textContent = '<b>video</b>'
+        item.append(a,h)
+        return item
+      }
+      grid.append(card('abcdefghijk'), card('invalid'))
+      const ad = card('sponsored01')
+      ad.append(doc.createElement('ytd-ad-slot-renderer'))
+      grid.append(ad)
+      const before = doc.body.outerHTML
+      const results = []
+      const route = {pathname:'/'}
+      const timers = []
+      const mock = {runtime:{id:'test',sendMessage:async msg => results.push(...msg.videos)}}
+      ;((document, location, chrome, setInterval, addEventListener) => {
+        ${script}
+      })(doc,route,mock,fn=>timers.push(fn),()=>{})
+      await new Promise(resolve=>setTimeout(resolve,300))
+      if (doc.body.outerHTML !== before) throw Error('Changed YouTube markup')
+      grid.append(card('shorts12345',true))
+      await new Promise(resolve=>setTimeout(resolve,300))
+      const watch = doc.createElement('ytd-watch-flexy')
+      const related = doc.createElement('div')
+      related.id = 'related'
+      const compact = doc.createElement('ytd-compact-video-renderer')
+      compact.append(...card('watch123456').children)
+      related.append(compact)
+      watch.append(related)
+      doc.body.append(watch)
+      route.pathname = '/watch'
+      timers[0]()
+      await new Promise(resolve=>setTimeout(resolve,300))
+      route.pathname = '/results'
+      timers.at(-1)()
+      grid.append(card('search12345'))
+      await new Promise(resolve=>setTimeout(resolve,300))
+      return results
+    })()`)
+    assert.deepEqual(captured.map(v=>v.id),['abcdefghijk','shorts12345','watch123456'])
+    assert.equal(captured[1].short,true)
+    await evaluate('chrome.storage.session.set({suggestions:'+JSON.stringify(captured)+'})')
+    await call('Page.navigate',{url:worker.url.replace('/worker.js','/history.html')},sessionId)
+    for (let i=0;i<40;i++) {
+      await delay(100)
+      if (await evaluate("document.querySelectorAll('main a').length===3")) break
+    }
+    assert.equal(await evaluate("document.querySelector('main b').textContent"),'<b>video</b>')
+    assert.equal(await evaluate("document.querySelector('main a').href"),'https://www.youtube.com/watch?v=abcdefghijk')
+    assert.equal(await evaluate("document.querySelector('img').src"),'https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg')
+    assert.equal(await evaluate("chrome.runtime.sendMessage({action:'clearSuggestions'})"),true)
+    assert.deepEqual(await evaluate('chrome.storage.session.get(null)'),{})
+  }
   console.log('Popup, build ID, denied-by-default access and ignored message verified')
 } finally {
   browser.kill()

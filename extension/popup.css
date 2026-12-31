@@ -7,3 +7,4 @@ small { display: block; overflow-wrap: anywhere; margin: 6px 0 12px; white-space
 button { background: #19634c; color: white; border: none; padding: 8px 12px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
 button:hover { background: #104030; }
 #reload { background: transparent; color: #19634c; border: 1px solid #adc4b8; }
+a { display: block; margin-top: 10px; color: #19634c; font-weight: 600; }

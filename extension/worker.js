@@ -59,3 +59,37 @@ chrome.alarms.get('deploy').then(alarm => {
   if (!alarm) return chrome.alarms.create('deploy', {periodInMinutes: 1})
 })
 chrome.storage.local.set({running: BUILD})
+
+// Serialize tab updates and clears so a stale read cannot undo another update.
+const youtube = 'https://www.youtube.com'
+const access = youtube + '/*'
+let historyQueue = Promise.resolve()
+function validVideo(video) {
+  return video && Object.keys(video).length === 4 &&
+    typeof video.id === 'string' && /^[\w-]{11}$/.test(video.id) &&
+    typeof video.title === 'string' && video.title.trim() && video.title.length <= 300 &&
+    typeof video.channel === 'string' && video.channel.length <= 120 &&
+    typeof video.short === 'boolean'
+}
+
+async function saveSuggestions(videos) {
+  const key = 'enabled:' + access
+  if ((await chrome.storage.local.get(key))[key] !== 'youtube' ||
+      !await chrome.permissions.contains({origins:[access]})) return
+  const {suggestions = []} = await chrome.storage.session.get('suggestions')
+  const fresh = new Map(videos.map(video => [video.id, video]))
+  const ordered = [...fresh.values(), ...suggestions.filter(video => !fresh.has(video.id))]
+  await chrome.storage.session.set({suggestions:ordered.slice(0,1000)})
+}
+
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || sender.tab?.incognito !== false) return
+  const clear = message?.action === 'clearSuggestions' && sender.url === chrome.runtime.getURL('history.html')
+  if (!clear && !(sender.origin === youtube && sender.url?.startsWith(youtube + '/') &&
+      message?.action === 'suggestions' && Array.isArray(message.videos) &&
+      message.videos.length > 0 && message.videos.length <= 100 && message.videos.every(validVideo))) return
+  historyQueue = historyQueue.then(() => clear
+    ? chrome.storage.session.remove('suggestions')
+    : saveSuggestions(message.videos)).then(() => respond(true), () => respond(false))
+  return true
+})
