@@ -13,7 +13,9 @@ One personal Manifest V3 extension for Brave on macOS. YouTube session suggestio
 
 Enable YouTube in Chromex, approve www.youtube.com and refresh existing YouTube tabs. Open **View session history** in the popup to search titles and channels or clear the list. Disabling YouTube stops saving new suggestions and leaves the list available.
 
-Chromex reads loaded homepage and watch sidebar cards, including Shorts, without modifying the page. It keeps up to 1,000 unique videos across regular tabs, most recently suggested first. Quitting Brave or reloading, updating or disabling the extension clears the list. Thumbnails load from i.ytimg.com when you browse the history. Capture depends on YouTube's markup and can miss cards or channel names.
+In the Chromex popup, check **Hide Shorts on YouTube Home** to hide Shorts shelves and individual Shorts in the home feed. Uncheck it to show them again. Shorts are visible by default. Playables are hidden by default. Uncheck **Hide Playables on YouTube Home** to restore game shelves and cards. Both preferences persist across restarts and apply to open tabs running the current extension.
+
+Session history still includes loaded Shorts from the homepage and watch sidebar. It keeps up to 1,000 unique videos across regular tabs, most recently suggested first. Quitting Brave or reloading, updating or disabling the extension clears the list. Thumbnails load from i.ytimg.com when you browse the history. Capture depends on YouTube's markup and can miss cards or channel names.
 
 ## Ask Codex for a change
 

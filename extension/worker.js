@@ -30,6 +30,16 @@ function sync() {
     chrome.storage.local.set({error: 'Registration failed. Check site access and reload Chromex.'}))
 }
 chrome.storage.onChanged.addListener(changes => {
+  if (changes.hideHomeShorts || changes.hideHomePlayables) {
+    chrome.tabs.query({url: access}).then(tabs => {
+      for (const tab of tabs) {
+        if (tab.incognito) continue
+        chrome.tabs.sendMessage(tab.id, {
+          action:'homeFiltersChanged'
+        }, {frameId:0}).catch(() => {}) // The tab may predate registration.
+      }
+    })
+  }
   if (Object.keys(changes).some(key => key.startsWith('enabled:'))) sync()
 })
 chrome.permissions.onAdded.addListener(sync)
@@ -84,6 +94,12 @@ async function saveSuggestions(videos) {
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || sender.tab?.incognito !== false) return
+  if (sender.origin === youtube && sender.url?.startsWith(youtube + '/') && message?.action === 'getHomeFilters') {
+    chrome.storage.local.get({hideHomeShorts:false, hideHomePlayables:true}).then(state => {
+      respond({shorts:state.hideHomeShorts === true, playables:state.hideHomePlayables === true})
+    }, () => respond({}))
+    return true
+  }
   const clear = message?.action === 'clearSuggestions' && sender.url === chrome.runtime.getURL('history.html')
   if (!clear && !(sender.origin === youtube && sender.url?.startsWith(youtube + '/') &&
       message?.action === 'suggestions' && Array.isArray(message.videos) &&

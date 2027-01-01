@@ -32,6 +32,25 @@ async function render() {
     }
     section.append(site.name, details, button)
     if (site.id === 'youtube') {
+      const settings = await chrome.storage.local.get({hideHomeShorts:false, hideHomePlayables:true})
+      for (const name of ['Shorts', 'Playables']) {
+        const key = 'hideHome' + name
+        const label = document.createElement('label')
+        const toggle = document.createElement('input')
+        toggle.type = 'checkbox'
+        toggle.disabled = !enabled
+        toggle.checked = settings[key] === true
+        toggle.onchange = async () => {
+          try {
+            await chrome.storage.local.set({[key]: toggle.checked})
+          } catch {
+            toggle.checked = !toggle.checked
+            statusLine.textContent = 'Could not save the ' + name + ' setting.'
+          }
+        }
+        label.append(toggle, 'Hide ' + name + ' on YouTube Home')
+        section.append(label)
+      }
       const {suggestions = []} = await chrome.storage.session.get('suggestions')
       const link = document.createElement('a')
       link.href = 'history.html'

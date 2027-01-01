@@ -67,9 +67,11 @@ try {
   assert.equal(await evaluate("document.querySelector('p').textContent"),'')
   assert.deepEqual(await evaluate('chrome.scripting.getRegisteredContentScripts()'),[])
   assert.equal(await evaluate("chrome.runtime.sendMessage({action:'reload'}).then(reply=>reply!=null,()=>false)"),false)
-  assert.equal(await evaluate("document.querySelectorAll('section > :not(small,button,a)').length"),0)
+  assert.equal(await evaluate("document.querySelectorAll('section > :not(small,button,a,label)').length"),0)
   assert.equal(await evaluate("performance.getEntriesByType('resource').some(r=>/^https?:/.test(r.name))"),false)
   if (manifest.optional_host_permissions.includes('https://www.youtube.com/*')) {
+    assert.equal(await evaluate("document.querySelector('label input[type=checkbox]:disabled:not(:checked)') !== null"),true)
+    assert.equal(await evaluate("document.querySelector('label input:disabled:checked')?.parentElement.textContent"),'Hide Playables on YouTube Home')
     const file = await evaluate("SITES.find(site=>site.id==='youtube').file")
     const script = readFileSync(stage+'/'+file,'utf8')
     const captured = await evaluate(`(async () => {
@@ -93,13 +95,42 @@ try {
       const results = []
       const route = {pathname:'/'}
       const timers = []
-      const mock = {runtime:{id:'test',sendMessage:async msg => results.push(...msg.videos)}}
+      let filters = {shorts:false,playables:false}
+      let listener
+      const mock = {runtime:{id:'test',
+        onMessage:{addListener(fn){listener=fn},removeListener(fn){if(listener===fn) listener=null}},
+        sendMessage:async msg => msg.action === 'getHomeFilters' ? filters : results.push(...msg.videos)}}
+      const toggle = async (shorts,playables) => {
+        filters = {shorts,playables}
+        listener({action:'homeFiltersChanged'},{id:'test'})
+      }
       ;((document, location, chrome, setInterval, addEventListener) => {
         ${script}
       })(doc,route,mock,fn=>timers.push(fn),()=>{})
       await new Promise(resolve=>setTimeout(resolve,300))
       if (doc.body.outerHTML !== before) throw Error('Changed YouTube markup')
-      grid.append(card('shorts12345',true))
+      const selector = doc.querySelector('style').textContent.split('{')[0].trim()
+      const shelf = doc.createElement('ytd-rich-section-renderer')
+      shelf.innerHTML = '<ytd-rich-shelf-renderer is-shorts></ytd-rich-shelf-renderer>'
+      grid.append(shelf)
+      await toggle(false,true)
+      const games = doc.createElement('ytd-rich-section-renderer')
+      games.innerHTML = '<a href="/playables">Games</a>'
+      const game = doc.createElement('ytd-rich-item-renderer')
+      game.innerHTML = '<a href="/playables/123">Play</a>'
+      grid.append(games,game)
+      if (!games.matches(selector) || !game.matches(selector) || shelf.matches(selector) || grid.firstChild.matches(selector))
+        throw Error('Incorrect Playables filtering')
+      await toggle(true,false)
+      if (games.matches(selector) || game.matches(selector)) throw Error('Playables still hidden')
+      const short = card('shorts12345',true)
+      grid.append(short)
+      if (!shelf.matches(selector) || !short.matches(selector) || grid.firstChild.matches(selector))
+        throw Error('Incorrect Shorts filtering')
+      await toggle(false,false)
+      if (doc.querySelector(selector)) throw Error('Shorts still hidden')
+      await toggle(true,true)
+      if (!games.matches(selector) || !short.matches(selector)) throw Error("Combined filters failed")
       await new Promise(resolve=>setTimeout(resolve,300))
       const watch = doc.createElement('ytd-watch-flexy')
       const related = doc.createElement('div')
@@ -112,8 +143,11 @@ try {
       route.pathname = '/watch'
       timers[0]()
       await new Promise(resolve=>setTimeout(resolve,300))
+      if (doc.querySelector(selector) || related.classList.contains('chromex-hide-shorts'))
+        throw Error('Filter active on watch page')
       route.pathname = '/results'
       timers.at(-1)()
+      if (listener) throw Error('Home filter listener still active')
       grid.append(card('search12345'))
       await new Promise(resolve=>setTimeout(resolve,300))
       return results

@@ -100,6 +100,25 @@ export function build(source, id) {
     const bridge = host === 'www.youtube.com' && key === 'youtube'
       ? `const pagePath = () => location.pathname
          const linkAttribute = 'href'
+         const watchHomeFilters = apply => {
+           let revision = 0
+           function refresh() {
+             const request = ++revision
+             chrome.runtime.sendMessage({action:'getHomeFilters'}).then(filters => {
+               if (request === revision && filters) apply(filters)
+             }).catch(() => {})
+           }
+           function changed(message, sender) {
+             if (sender.id === chrome.runtime.id && message?.action === 'homeFiltersChanged') refresh()
+           }
+           const messages = chrome.runtime.onMessage
+           messages.addListener(changed)
+           refresh()
+           return () => {
+             revision++
+             messages.removeListener(changed)
+           }
+         }
          const record = videos => {
            if (chrome.runtime?.id) chrome.runtime.sendMessage({action:'suggestions', videos}).catch(() => {})
          }`

@@ -8,3 +8,6 @@ button { background: #19634c; color: white; border: none; padding: 8px 12px; bor
 button:hover { background: #104030; }
 #reload { background: transparent; color: #19634c; border: 1px solid #adc4b8; }
 a { display: block; margin-top: 10px; color: #19634c; font-weight: 600; }
+label { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+label:has(:disabled) { color: #53645b; }
+input[type=checkbox] { margin: 0; accent-color: #19634c; width: 16px; height: 16px; }

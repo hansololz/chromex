@@ -50,15 +50,26 @@ const observer = new MutationObserver(changes => {
   }
 })
 let root
+let filters = {}
+function updateFilters() {
+  root?.classList.toggle('chromex-hide-shorts', pagePath() === '/' && filters.shorts === true)
+  root?.classList.toggle('chromex-hide-playables', pagePath() === '/' && filters.playables === true)
+}
+const stopWatching = watchHomeFilters(settings => {
+  filters = settings
+  updateFilters()
+})
 function attach() {
   const next = document.querySelector(pagePath() === '/' ?
     'ytd-browse[page-subtype="home"]:not([hidden]) ytd-rich-grid-renderer' :
     'ytd-watch-flexy:not([hidden]) #related')
   if (root === next) return
+  root?.classList.remove('chromex-hide-shorts', 'chromex-hide-playables')
   observer.disconnect()
   pending.clear()
   root = next
   if (!root) return
+  updateFilters()
   observer.observe(root, {childList:true, subtree:true, characterData:true, attributeFilter:[linkAttribute,'title']})
   collect(root)
 }
@@ -66,6 +77,8 @@ attach()
 const interval = setInterval(attach, 750)
 return () => {
   observer.disconnect()
+  stopWatching()
+  root?.classList.remove('chromex-hide-shorts', 'chromex-hide-playables')
   clearInterval(interval)
   clearTimeout(timer)
 }
